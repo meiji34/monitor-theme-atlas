@@ -116,6 +116,9 @@ function lineOf(carrier, asns) {
     // carrier is either CN2 itself or CTGNet, its newer global network.
     if (has(4809)) return has(4134) ? 'CN2 GT' : has(23764) ? 'CTG GIA' : 'CN2 GIA'
     if (has(23764) && !has(4134)) return 'CTG'
+    // No Telecom backbone at all: Unicom's network carried it into China and
+    // handed it to Telecom there (e.g. 10099 > 9929 > Telecom Fujian).
+    if (!has(4134) && has(9929)) return '9929'
     return own ? '163' : null
   }
   if (carrier === 'cu') {
