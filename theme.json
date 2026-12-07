@@ -2,7 +2,7 @@
   "name": "Atlas",
   "short": "atlas",
   "description": "海圖風格的地球／平面地圖、節點拓撲、真實路由與流媒體檢測，支援深色與三種語言",
-  "version": "0.21.0",
+  "version": "0.22.0",
   "author": "yddsfj",
   "url": "https://github.com/meiji34/monitor-theme-atlas",
   "config": [
@@ -120,6 +120,21 @@
       "help": "每行一個延遲監控名稱，留空則顯示前 3 項"
     },
     { "key": "offline_last", "type": "boolean", "label": "離線節點排在最後", "default": true },
+    { "type": "title", "label": "留檔" },
+    {
+      "key": "show_archive",
+      "type": "boolean",
+      "label": "顯示留檔區",
+      "default": true,
+      "help": "已停止續費的機器不再出現在節點列表、地圖、總覽與總價值裡，改放在列表下方可收合的「留檔」區，保留服務期間、地區、規格、價格、累計流量、延遲摘要與三網線路。它們待過的國家在地圖上仍保持點亮（較淡的樣式）。關掉則完全不顯示封存的機器"
+    },
+    {
+      "key": "archived_nodes",
+      "type": "text",
+      "label": "封存的節點",
+      "default": "",
+      "help": "每行一個節點名稱或 #ID。打包時用 scripts/archive.mjs 封存的機器會自動列入，不用再寫；這裡適合沒有自己打包的情況，資料取自 hub 目前還留著的部分。建議同時在後台關掉該節點的通知，以免繼續收到離線告警"
+    },
     { "type": "title", "label": "三網回程" },
     {
       "key": "show_cn_lines",

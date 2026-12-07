@@ -99,6 +99,8 @@ const HANS: Dict = {
   '三網回程': '三网回程', '電信': '电信', '聯通': '联通', '移動': '移动', '中國電信': '中国电信', '中國聯通': '中国联通',
   '中國移動': '中国移动', '電信 / 聯通 / 移動': '电信 / 联通 / 移动', '優化線路': '优化线路', '普通線路': '普通线路',
   '站長指定': '站长指定', '自動追蹤 · {date}': '自动追踪 · {date}', '回程到福建三網': '回程到福建三网', '回程到中國三網': '回程到中国三网',
+  '留檔': '留档', '已封存': '已封存', '服役 {n} 天': '服役 {n} 天', '已停止續費的機器，留作紀念': '已停止续费的机器，留作纪念',
+  '規格': '规格', '平均 {n} ms': '平均 {n} ms',
 }
 // prettier-ignore
 const EN: Dict = {
@@ -164,6 +166,8 @@ const EN: Dict = {
   '中國移動': 'China Mobile', '電信 / 聯通 / 移動': 'CT / CU / CM', '優化線路': 'Optimised', '普通線路': 'Standard',
   '站長指定': 'Set by the owner', '自動追蹤 · {date}': 'Traced · {date}', '回程到福建三網': 'Traced to CT / CU / CM in Fujian',
   '回程到中國三網': 'Traced to CT / CU / CM',
+  '留檔': 'Archive', '已封存': 'Archived', '服役 {n} 天': 'Served {n} days', '已停止續費的機器，留作紀念': 'Machines no longer renewed, kept for the record',
+  '規格': 'Specs', '平均 {n} ms': 'avg {n} ms',
 }
 
 const DICT: Record<Exclude<Lang, 'zh-Hant'>, Dict> = { 'zh-Hans': HANS, en: EN }

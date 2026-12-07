@@ -61,6 +61,8 @@ const DAY = {
   city: '#587083',
   cableOpacity: 0.42,
   cableGrey: '#9eabb6',
+  pastOpacity: 0.5,
+  pastRing: '#7b8f9f',
 }
 const NIGHT: typeof DAY = {
   sea: '#0b1926',
@@ -82,6 +84,8 @@ const NIGHT: typeof DAY = {
   city: '#7f95a7',
   cableOpacity: 0.5,
   cableGrey: '#3d5466',
+  pastOpacity: 0.55,
+  pastRing: '#6f8597',
 }
 
 type Mode = 'globe' | 'flat'
@@ -101,12 +105,21 @@ interface Props {
   // Cables no traced route rides drawn grey, so the routes stand out.
   greyCables?: boolean
   nodes: Node[]
+  // Places of archived machines: drawn as faint rings, their countries stay lit.
+  past?: PastPlace[]
   // null when no topology is configured, so the toggle stays hidden.
   topology: { on: boolean; toggle: () => void } | null
   // null when no shown link has a traced route.
   routes: { on: boolean; toggle: () => void; colours: Map<number, string>; version?: number } | null
 }
 
+export interface PastPlace {
+  key: string
+  name: string
+  cc: string
+  coord: LngLat
+}
+const NO_PAST: PastPlace[] = []
 const NO_LINKS: Link[] = []
 const epName = (e: Endpoint) => (e.kind === 'node' ? e.node.name : e.label)
 const samePlace = (a: LngLat, b: LngLat) => a[0] === b[0] && a[1] === b[1]
@@ -150,15 +163,21 @@ const linkUp = (l: Link) =>
   (l.from.kind === 'city' || l.from.node.online) && (l.to.kind === 'city' || l.to.node.online)
 
 // Countries that host at least one node: a shape when the atlas has one,
-// otherwise a spot at the country centre. "down" when every node there is offline.
-function litCountries(nodes: Node[]) {
-  const by = new Map<string, boolean>()
+// otherwise a spot at the country centre. "down" when every node there is
+// offline; "past" when only archived machines were ever there.
+type LitState = 'up' | 'down' | 'past'
+function litCountries(nodes: Node[], past: PastPlace[]) {
+  const by = new Map<string, LitState>()
   for (const n of nodes) {
     const cc = n.country?.toUpperCase()
-    if (cc) by.set(cc, (by.get(cc) ?? false) || n.online)
+    if (cc) by.set(cc, by.get(cc) === 'up' || n.online ? 'up' : 'down')
   }
-  const shapes: { id: string; up: boolean }[] = []
-  const spots: { cc: string; coord: LngLat; up: boolean }[] = []
+  for (const p of past) {
+    const cc = p.cc.toUpperCase()
+    if (cc && !by.has(cc)) by.set(cc, 'past')
+  }
+  const shapes: { id: string; up: LitState }[] = []
+  const spots: { cc: string; coord: LngLat; up: LitState }[] = []
   for (const [cc, up] of by) {
     const id = ISO_NUMERIC[cc]
     if (id && COUNTRY_SHAPES.has(id)) shapes.push({ id, up })
@@ -181,6 +200,7 @@ export function MapView({
   lightCountries,
   greyCables,
   nodes,
+  past = NO_PAST,
   topology,
   routes,
   onSelect,
@@ -237,7 +257,7 @@ export function MapView({
     const coloured = [...(routes?.colours.keys() ?? [])].filter((a) => seen.has(a))
     return { coloured, others: [...seen].filter((a) => !routes?.colours.has(a)) }
   }, [routed, routes])
-  const lit = useMemo(() => (lightCountries ? litCountries(nodes) : { shapes: [], spots: [] }), [lightCountries, nodes])
+  const lit = useMemo(() => (lightCountries ? litCountries(nodes, past) : { shapes: [], spots: [] }), [lightCountries, nodes, past])
   const svgRef = useRef<SVGSVGElement>(null)
   const boxRef = useRef<HTMLElement>(null)
   const [rotate, setRotate] = useState<[number, number]>([-120, -15])
@@ -265,7 +285,7 @@ export function MapView({
     ro.observe(el)
     return () => ro.disconnect()
   }, [fill])
-  const centre = useMemo(() => bestCentre(points.map((p) => p.coord[0])), [points])
+  const centre = useMemo(() => bestCentre([...points, ...past].map((p) => p.coord[0])), [points, past])
   const W = dims.w
   const H = dims.h
   const R = Math.min(W, H) / 2.15
@@ -616,10 +636,12 @@ export function MapView({
           <path
             key={id}
             d={path(COUNTRY_SHAPES.get(id)!) ?? ''}
-            fill={up ? C.lit : C.litDown}
-            stroke={up ? C.litStroke : C.down}
-            strokeOpacity="0.55"
+            fill={up === 'down' ? C.litDown : C.lit}
+            fillOpacity={up === 'past' ? C.pastOpacity : 1}
+            stroke={up === 'down' ? C.down : C.litStroke}
+            strokeOpacity={up === 'past' ? 0.4 : 0.55}
             strokeWidth="0.8"
+            strokeDasharray={up === 'past' ? '3 2.5' : undefined}
           />
         ))}
         <path d={path(BORDERS) ?? ''} fill="none" stroke={C.border} strokeWidth="0.7" />
@@ -632,11 +654,12 @@ export function MapView({
               cx={xy[0]}
               cy={xy[1]}
               r="11"
-              fill={up ? C.lit : C.litDown}
-              fillOpacity="0.8"
-              stroke={up ? C.litStroke : C.down}
-              strokeOpacity="0.5"
+              fill={up === 'down' ? C.litDown : C.lit}
+              fillOpacity={up === 'past' ? C.pastOpacity * 0.8 : 0.8}
+              stroke={up === 'down' ? C.down : C.litStroke}
+              strokeOpacity={up === 'past' ? 0.4 : 0.5}
               strokeWidth="0.8"
+              strokeDasharray={up === 'past' ? '3 2.5' : undefined}
             />
           ) : null
         })}
@@ -795,6 +818,19 @@ export function MapView({
               </text>
             </g>
           )
+        })}
+
+        {past.map((p) => {
+          // A place still in use is drawn by its live point.
+          if (!visible(p.coord) || points.some((q) => samePlace(q.coord, p.coord))) return null
+          const xy = projection(p.coord)
+          return xy ? (
+            <g key={`past-${p.key}`} transform={`translate(${xy[0]},${xy[1]})`}>
+              <title>{`${p.name} · ${t('已封存')}`}</title>
+              <circle r="4" fill="none" stroke={C.pastRing} strokeWidth="1.4" strokeDasharray="2 1.6" />
+              <circle r="1.4" fill={C.pastRing} />
+            </g>
+          ) : null
         })}
 
         {points.map((p) => {

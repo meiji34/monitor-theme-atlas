@@ -18,6 +18,8 @@ import { MediaContext, useMediaProvider } from './lib/useMedia'
 import { RoutesContext, useRoutesProvider } from './lib/useRoutes'
 import { useBackdrop } from './lib/backdrop'
 import { CnLinesContext, cnLinesFor, parseCnLines } from './lib/cnlines'
+import { splitArchive } from './lib/archive'
+import { Archive } from './components/Archive'
 import { useThemeConfig } from './lib/config'
 import { hubTopology, locate, parseLocations, parseTopology, type LngLat, type Place } from './lib/geo'
 import { useLiveNodes, usePingSeries } from './lib/live'
@@ -115,10 +117,12 @@ export default function App() {
     document.title = me.site_name && me.site_name !== 'Monitor' ? `${me.site_name} · Atlas` : 'Atlas'
   }, [me.site_name])
 
+  // Archived machines leave every live view; they get their own section.
+  const { live, archived } = useMemo(() => splitArchive(nodes, cfg.archived_nodes), [nodes, cfg.archived_nodes])
   const sorted = useMemo(() => {
-    const list = [...nodes].sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0) || a.id.localeCompare(b.id, undefined, { numeric: true }))
+    const list = [...live].sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0) || a.id.localeCompare(b.id, undefined, { numeric: true }))
     return cfg.offline_last ? list.sort((a, b) => Number(b.online) - Number(a.online)) : list
-  }, [nodes, cfg.offline_last])
+  }, [live, cfg.offline_last])
 
   // Groups in order of first appearance, not alphabetically.
   const groups = useMemo(() => {
@@ -155,6 +159,21 @@ export default function App() {
     }
     return m
   }, [sorted, overrides])
+
+  // Where archived machines were: the map keeps those places (and countries) lit.
+  const pastPlaces = useMemo(() => {
+    const m = new Map<string, Place>()
+    for (const a of archived) {
+      const p = locate({ id: a.id, name: a.name, country: a.country, online: false, metrics: null }, overrides)
+      if (p) m.set(a.id, p)
+    }
+    return m
+  }, [archived, overrides])
+  const past = useMemo(
+    () => archived.flatMap((a) => (pastPlaces.get(a.id) ? [{ key: a.id, name: a.name, cc: a.country, coord: pastPlaces.get(a.id)!.coord }] : [])),
+    [archived, pastPlaces],
+  )
+  const archive = cfg.show_archive ? <Archive nodes={archived} places={pastPlaces} /> : null
 
   // The overview map always shows every node; group tabs belong to the list pages.
   const points = useMemo(() => {
@@ -280,6 +299,7 @@ export default function App() {
         {cfg.show_summary && <Summary nodes={grouped} />}
         {toolbar}
         {cards(visible, false)}
+        {archive}
       </>
     )
   } else if (route.view === 'table') {
@@ -287,6 +307,7 @@ export default function App() {
       <>
         {toolbar}
         <TableView nodes={visible} lines={linesFor} />
+        {archive}
       </>
     )
   } else if (route.view === 'latency') {
@@ -303,6 +324,7 @@ export default function App() {
         {cfg.show_summary && <Summary nodes={grouped} />}
         {toolbar}
         {cards(visible, false)}
+        {archive}
       </>
     )
   } else {
@@ -329,6 +351,7 @@ export default function App() {
             lightCountries={lit === 'on'}
             greyCables={cableGrey === 'on'}
             nodes={sorted}
+            past={cfg.show_archive ? past : []}
             topology={
               links.length
                 ? {
@@ -372,6 +395,7 @@ export default function App() {
         </div>
       </section>
     )
+    if (archive) body = <div className="flex flex-col gap-4">{body}{archive}</div>
   }
 
   return (

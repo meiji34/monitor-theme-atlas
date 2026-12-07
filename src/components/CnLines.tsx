@@ -1,4 +1,4 @@
-import { CARRIER_NAME, CARRIERS, lineAsName, useCnLines, type Carrier, type NodeLine } from '../lib/cnlines'
+import { CARRIER_NAME, CARRIERS, isPremium, lineAsName, useCnLines, type Carrier, type NodeLine } from '../lib/cnlines'
 import { t } from '../lib/i18n'
 import type { Node } from '../lib/types'
 
@@ -45,6 +45,22 @@ export function CnLinesCard({ node }: { node: Node }) {
   return (
     <div className="grid grid-cols-3 gap-1.5 border-t border-line pt-3 text-[12.5px]" title={summary(lines)}>
       {lines.map((l) => (
+        <Chip key={l.carrier} l={l} />
+      ))}
+    </div>
+  )
+}
+
+// Chips for lines kept in a record (the archive), not looked up live.
+export function CnLinesChips({ lines }: { lines: Partial<Record<Carrier, string | null>> }) {
+  const list: NodeLine[] = CARRIERS.flatMap((c) => {
+    const line = lines[c]
+    return line ? [{ carrier: c, line, premium: isPremium(line), source: 'trace' as const, path: [] }] : []
+  })
+  if (!list.length) return null
+  return (
+    <div className="grid grid-cols-3 gap-1.5 text-[12.5px]" title={summary(list)}>
+      {list.map((l) => (
         <Chip key={l.carrier} l={l} />
       ))}
     </div>
