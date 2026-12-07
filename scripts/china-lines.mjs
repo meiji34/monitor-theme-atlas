@@ -53,6 +53,7 @@ const PREFIX = [
   [/^219\.158\./, 4837], // China Unicom 169 backbone
   [/^218\.105\./, 9929], // China Unicom Industrial Internet (A network)
   [/^210\.51\./, 9929],
+  [/^69\.194\./, 23764], // China Telecom Global (CTGNet) routers in Hong Kong: ip-api names the holder but no AS
   [/^221\.183\./, 9808], // China Mobile CMNET backbone
 ]
 const PRIVATE = [/^10\./, /^127\./, /^169\.254\./, /^192\.168\./, /^172\.(1[6-9]|2\d|3[01])\./, /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./]
@@ -119,7 +120,9 @@ function lineOf(carrier, asns) {
     // No Telecom backbone at all: Unicom's network carried it into China and
     // handed it to Telecom there (e.g. 10099 > 9929 > Telecom Fujian).
     if (!has(4134) && has(9929)) return '9929'
-    return own ? '163' : null
+    // CTGNet is Telecom's network abroad: seeing it hand over to the 163
+    // backbone is the handover, even with the host's own routers silent.
+    return own || asns[first] === 23764 ? '163' : null
   }
   if (carrier === 'cu') {
     if (has(9929)) return '9929'

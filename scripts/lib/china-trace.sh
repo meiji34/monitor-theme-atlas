@@ -53,8 +53,11 @@ trace() {
     fi
     [ -n "$out" ] && printf '%s\n' "$out"
   elif [ $root = 1 ] && busybox traceroute 2>&1 | grep -q -- '-I'; then
-    echo 'tool busybox-icmp'
-    busybox traceroute -n -q 1 -w 1 -m 30 -I "$1" 2>/dev/null | hops
+    # Some backbones (CN2 59.43, 163 202.97) drop ICMP probes but answer UDP
+    # ones: trace both ways and merge the hops by TTL.
+    echo 'tool busybox-icmp+udp'
+    { busybox traceroute -n -q 1 -w 1 -m 30 -I "$1" 2>/dev/null | hops
+      busybox traceroute -n -q 2 -w 1 -m 25 "$1" 2>/dev/null | hops; } | sort -n -k1,1
   elif command -v traceroute >/dev/null 2>&1; then
     echo 'tool traceroute-udp'
     traceroute -n -q 1 -w 1 -m 30 "$1" 2>/dev/null | hops
