@@ -67,41 +67,68 @@ function Spinner() {
   return <span className="inline-block size-3 animate-spin rounded-full border-[1.5px] border-primary/30 border-t-primary" />
 }
 
-// The ask-for-a-check button with its pending state and any error.
-function CheckButton({ nodeId, label, small }: { nodeId: string; label: string; small?: boolean }) {
+// The ask-for-a-check button with its pending state, cooldown and any error.
+// `big` stands alone, `chip` sits in a section header, `icon` on a card.
+type Look = 'big' | 'chip' | 'icon'
+const LOOK: Record<Look, string> = {
+  big: 'rounded-md border border-primary/30 bg-primary-soft px-2.5 py-1 text-[13.5px] font-medium text-primary hover:bg-primary-soft/70',
+  chip: 'inline-flex items-center gap-1 rounded-md border border-primary/30 bg-primary-soft px-2 py-0.5 text-[12.5px] font-medium text-primary hover:bg-primary-soft/70',
+  icon: 'grid size-6 place-items-center rounded-md border border-primary/30 bg-primary-soft text-[13px] text-primary hover:bg-primary-soft/70',
+}
+
+function CheckButton({ nodeId, label, look }: { nodeId: string; label: string; look: Look }) {
   const media = useMedia()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   if (media.pending(nodeId)) {
     return (
-      <span className={`inline-flex items-center gap-1.5 text-muted ${small ? 'text-[12.5px]' : 'text-[13.5px]'}`}>
+      <span className={`inline-flex items-center gap-1.5 text-muted ${look === 'big' ? 'text-[13.5px]' : 'text-[12.5px]'}`}>
         <Spinner />
-        {t('檢測中，約一分鐘')}
+        {look !== 'icon' && t('檢測中，約一分鐘')}
       </span>
     )
   }
   if (!media.canCheck(nodeId)) return null
+  const wait = Math.ceil(media.cooldownLeft(nodeId) / 60)
   const go = async (e: React.MouseEvent) => {
     e.stopPropagation()
     setBusy(true)
     setError(await media.check(nodeId))
     setBusy(false)
   }
+  const later = wait > 0 ? t('{n} 分鐘後可再測', { n: wait }) : null
   return (
     <span className="inline-flex flex-wrap items-center gap-2">
       <button
+        type="button"
         onClick={go}
-        disabled={busy}
-        className={
-          small
-            ? 'text-[12.5px] text-primary hover:underline disabled:opacity-50'
-            : 'rounded-md border border-primary/30 bg-primary-soft px-2.5 py-1 text-[13.5px] font-medium text-primary hover:bg-primary-soft/70 disabled:opacity-50'
-        }
+        disabled={busy || wait > 0}
+        title={later ?? label}
+        aria-label={look === 'icon' ? (later ?? label) : undefined}
+        className={`${LOOK[look]} disabled:cursor-not-allowed disabled:opacity-50`}
       >
-        {busy ? t('送出中…') : label}
+        {look === 'icon' ? (
+          <span aria-hidden>↻</span>
+        ) : (
+          <>
+            {look === 'chip' && <span aria-hidden>↻</span>}
+            {busy ? t('送出中…') : (later ?? label)}
+          </>
+        )}
       </button>
       {error && <span className="text-[12.5px] text-bad">{error}</span>}
     </span>
+  )
+}
+
+// Visitors learn the check exists and where to sign in for it.
+function LoginHint({ nodeId }: { nodeId: string }) {
+  const media = useMedia()
+  if (media.authed || !media.hasAgent(nodeId)) return null
+  return (
+    <a href="/admin" onClick={(e) => e.stopPropagation()} className="text-[12.5px] text-primary hover:underline">
+      {t('登入後台後可手動檢測')}
+    </a>
   )
 }
 
@@ -110,9 +137,10 @@ export function MediaActions({ nodeId }: { nodeId: string }) {
   const media = useMedia()
   const data = media.get(nodeId)
   return (
-    <span className="flex items-center gap-2 text-[12.5px] text-muted">
+    <span className="flex flex-wrap items-center justify-end gap-2 text-[12.5px] text-muted">
       {data && !media.pending(nodeId) && <span title={t('最近一次檢測')}>{new Date(data.checked).toLocaleString(locale())}</span>}
-      {data && <CheckButton nodeId={nodeId} label={t('重新檢測')} small />}
+      {data && <CheckButton nodeId={nodeId} label={t('重新檢測')} look="chip" />}
+      {data && <LoginHint nodeId={nodeId} />}
     </span>
   )
 }
@@ -125,7 +153,8 @@ export function MediaChecks({ nodeId, home, wide }: { nodeId: string; home?: str
     return (
       <div className="flex items-center gap-2 text-[13.5px] text-muted">
         {!media.pending(nodeId) && <span>{t('尚未檢測')}</span>}
-        <CheckButton nodeId={nodeId} label={t('點擊檢測')} />
+        <CheckButton nodeId={nodeId} label={t('點擊檢測')} look="big" />
+        <LoginHint nodeId={nodeId} />
       </div>
     )
   }
@@ -158,7 +187,7 @@ export function MediaCardLine({ nodeId }: { nodeId: string }) {
     return (
       <div className="flex items-center justify-between gap-2 border-t border-line pt-3 text-[13px] text-muted">
         <span>{t('流媒體')}</span>
-        <CheckButton nodeId={nodeId} label={t('點擊檢測')} small />
+        <CheckButton nodeId={nodeId} label={t('點擊檢測')} look="chip" />
       </div>
     )
   }
@@ -181,7 +210,7 @@ export function MediaCardLine({ nodeId }: { nodeId: string }) {
             </span>
           ) : null,
         )}
-        {media.pending(nodeId) && <Spinner />}
+        <CheckButton nodeId={nodeId} label={t('重新檢測')} look="icon" />
       </span>
     </div>
   )

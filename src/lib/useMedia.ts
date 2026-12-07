@@ -23,6 +23,12 @@ export interface MediaCtx {
   get: (id: string) => NodeMedia | null
   pending: (id: string) => boolean
   canCheck: (id: string) => boolean
+  // Signed in on the hub (only admins can ask for a check).
+  authed: boolean
+  // The node runs the checker, so a check could be asked for once signed in.
+  hasAgent: (id: string) => boolean
+  // Seconds before the relay accepts another request for this node.
+  cooldownLeft: (id: string) => number
   // Resolves to an error message, or null once the request is queued.
   check: (id: string) => Promise<string | null>
 }
@@ -32,6 +38,9 @@ export const MediaContext = createContext<MediaCtx>({
   get: mediaFor,
   pending: () => false,
   canCheck: () => false,
+  authed: false,
+  hasAgent: () => false,
+  cooldownLeft: () => 0,
   check: async () => t('無法連線到檢測服務'),
 })
 export const useMedia = () => useContext(MediaContext)
@@ -75,6 +84,13 @@ export function useMediaProvider(authed: boolean): MediaCtx {
       get: (id) => live?.nodes[dataId(id)] ?? mediaFor(id),
       pending: (id) => !!live?.pending.includes(dataId(id)),
       canCheck: (id) => authed && !!(live?.agents ?? live?.known)?.includes(dataId(id)),
+      authed,
+      hasAgent: (id) => !!(live?.agents ?? live?.known)?.includes(dataId(id)),
+      cooldownLeft: (id) => {
+        const checked = live?.nodes[dataId(id)]?.checked
+        if (!live || !checked) return 0
+        return Math.max(0, Math.round(live.cooldown - (Date.now() - Date.parse(checked)) / 1000))
+      },
       check: async (id) => {
         try {
           const res = await fetch(`${BASE}/check/${dataId(id)}`, { method: 'POST', headers: { 'X-Atlas': '1' } })
